@@ -6,6 +6,9 @@ export const LoanSchema = z.object({
   loanTerm: z.coerce.number().int().positive({ message: 'Loan term must be a positive number of years.' }),
   interestType: z.enum(['compound', 'simple']),
   startDate: z.date(),
+  extraPaymentMonthly: z.coerce.number().min(0, { message: 'Extra payment must be 0 or greater.' }).default(0),
+  extraPaymentOneTime: z.coerce.number().min(0, { message: 'One-time extra payment must be 0 or greater.' }).default(0),
+  extraPaymentOneTimeMonth: z.coerce.number().int().min(1, { message: 'One-time payment month must be 1 or greater.' }).default(1),
 });
 
 export type LoanFormValues = z.infer<typeof LoanSchema>;
@@ -25,6 +28,8 @@ export interface AmortizationResult {
   monthlyPayment: number;
   totalInterest: number;
   totalPayment: number;
+  payoffDate: Date;
+  interestSaved: number;
 }
 
 export interface ActionResult {

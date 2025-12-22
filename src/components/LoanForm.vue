@@ -3,7 +3,7 @@ import { ref, watch, onMounted } from 'vue'
 import { Banknote, CalendarDays, Percent, MessageSquare, Calendar as CalendarIcon } from 'lucide-vue-next'
 import { LoanSchema, type LoanFormValues } from '@/lib/types'
 import { format } from 'date-fns/format'
-import { fromDate, type DateValue, getLocalTimeZone, today } from '@internationalized/date'
+import { fromDate, getLocalTimeZone, today } from '@internationalized/date'
 import { cn } from '@/lib/utils'
 import Button from '@/components/ui/button/Button.vue'
 import Input from './ui/Input.vue'
@@ -31,6 +31,9 @@ const interestRate = ref(5)
 const loanTerm = ref(30)
 const interestType = ref<'compound' | 'simple'>('simple')
 const startDate = ref<any>(today(getLocalTimeZone()))
+const extraPaymentMonthly = ref(0)
+const extraPaymentOneTime = ref(0)
+const extraPaymentOneTimeMonth = ref(1)
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -41,6 +44,9 @@ const calculateSchedule = () => {
     loanTerm: loanTerm.value,
     interestType: interestType.value,
     startDate: startDate.value ? startDate.value.toDate(getLocalTimeZone()) : new Date(),
+    extraPaymentMonthly: extraPaymentMonthly.value,
+    extraPaymentOneTime: extraPaymentOneTime.value,
+    extraPaymentOneTimeMonth: extraPaymentOneTimeMonth.value,
   }
 
   const result = LoanSchema.safeParse(values)
@@ -54,7 +60,10 @@ const debouncedCalculate = () => {
   debounceTimer = setTimeout(calculateSchedule, 500)
 }
 
-watch([principal, interestRate, loanTerm, interestType, startDate], debouncedCalculate)
+watch(
+  [principal, interestRate, loanTerm, interestType, startDate, extraPaymentMonthly, extraPaymentOneTime, extraPaymentOneTimeMonth],
+  debouncedCalculate
+)
 
 const hasAppliedInitialValues = ref(false)
 
@@ -64,6 +73,9 @@ const applyInitialValues = (values: LoanFormValues) => {
   loanTerm.value = values.loanTerm
   interestType.value = values.interestType
   startDate.value = values.startDate ? fromDate(values.startDate, getLocalTimeZone()) : today(getLocalTimeZone())
+  extraPaymentMonthly.value = values.extraPaymentMonthly ?? 0
+  extraPaymentOneTime.value = values.extraPaymentOneTime ?? 0
+  extraPaymentOneTimeMonth.value = values.extraPaymentOneTimeMonth ?? 1
 }
 
 watch(
@@ -184,6 +196,48 @@ onMounted(() => {
 
        <!-- Empty div to fill space -->
       <div class="lg:col-span-2"></div>
+    </div>
+
+    <Separator />
+
+    <!-- Extra Payments -->
+    <div class="space-y-3">
+      <div class="flex items-center justify-between">
+        <Label class="text-base">Extra Payments</Label>
+        <span class="text-xs text-muted-foreground">Optional principal-only payments</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+        <div class="space-y-2">
+          <Label>Recurring Extra (Monthly)</Label>
+          <Input
+            v-model.number="extraPaymentMonthly"
+            type="number"
+            min="0"
+            step="50"
+            placeholder="e.g., 100"
+          />
+        </div>
+        <div class="space-y-2">
+          <Label>One-time Extra Amount</Label>
+          <Input
+            v-model.number="extraPaymentOneTime"
+            type="number"
+            min="0"
+            step="100"
+            placeholder="e.g., 2000"
+          />
+        </div>
+        <div class="space-y-2">
+          <Label>One-time Extra Month</Label>
+          <Input
+            v-model.number="extraPaymentOneTimeMonth"
+            type="number"
+            min="1"
+            step="1"
+            placeholder="e.g., 12"
+          />
+        </div>
+      </div>
     </div>
 
     <!-- Comments Section -->

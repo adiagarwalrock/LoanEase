@@ -1,20 +1,20 @@
 <script setup lang="ts">
 import type { AmortizationEntry } from '@/lib/types';
 import {
-    BarElement,
-    CategoryScale,
-    Chart as ChartJS,
-    Legend,
-    LinearScale,
-    LineElement,
-    PointElement,
-    Title,
-    Tooltip,
-    type ChartData,
-    type ChartOptions
+  BarElement,
+  CategoryScale,
+  Chart as ChartJS,
+  Legend,
+  LinearScale,
+  LineElement,
+  PointElement,
+  Title,
+  Tooltip,
+  type ChartData,
+  type ChartOptions
 } from 'chart.js';
 import { computed } from 'vue';
-import { Bar } from 'vue-chartjs';
+import { Chart } from 'vue-chartjs';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, PointElement, LineElement);
 
@@ -22,7 +22,7 @@ const props = defineProps<{
   schedule: AmortizationEntry[];
 }>();
 
-const chartData = computed<ChartData<'bar' | 'line'>>(() => {
+const chartData = computed(() => {
   // Limit data points for performance if schedule is very long, or show all
   // For a 30 year loan, 360 points might be crowded, but chart.js handles it okay usually.
   const data = props.schedule;
@@ -31,7 +31,7 @@ const chartData = computed<ChartData<'bar' | 'line'>>(() => {
     labels: data.map(d => d.paymentDate.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })),
     datasets: [
       {
-        type: 'line' as const,
+        type: 'line',
         label: 'Remaining Balance',
         borderColor: '#ef4444', // red-500
         backgroundColor: '#ef4444',
@@ -44,7 +44,7 @@ const chartData = computed<ChartData<'bar' | 'line'>>(() => {
         tension: 0.4
       },
       {
-        type: 'bar' as const,
+        type: 'bar',
         label: 'Principal',
         backgroundColor: '#6366f1', // indigo-500
         data: data.map(d => d.principal),
@@ -53,7 +53,7 @@ const chartData = computed<ChartData<'bar' | 'line'>>(() => {
         stack: 'stack1'
       },
       {
-        type: 'bar' as const,
+        type: 'bar',
         label: 'Interest',
         backgroundColor: '#a855f7', // purple-500
         data: data.map(d => d.interest),
@@ -61,11 +61,11 @@ const chartData = computed<ChartData<'bar' | 'line'>>(() => {
         order: 2,
         stack: 'stack1'
       },
-    ],
-  };
+    ] as any,
+  } as ChartData<'bar'>;
 });
 
-const chartOptions: ChartOptions<'bar' | 'line'> = {
+const chartOptions: ChartOptions<'bar'> = {
   responsive: true,
   maintainAspectRatio: false,
   interaction: {
@@ -126,7 +126,7 @@ const chartOptions: ChartOptions<'bar' | 'line'> = {
   <div class="w-full h-[450px] p-4 bg-white rounded-xl shadow-sm border border-slate-100 mt-6">
     <h3 class="text-lg font-semibold mb-4 text-slate-800">Amortization Graph</h3>
     <div class="relative h-[350px] w-full">
-      <Bar :data="chartData" :options="chartOptions" />
+      <Chart type="bar" :data="chartData" :options="chartOptions" />
     </div>
   </div>
 </template>

@@ -3,6 +3,7 @@ import Button from '@/components/ui/button/Button.vue'
 import type { AmortizationResult } from '@/lib/types'
 import { formatCurrency } from '@/lib/utils'
 import { Calculator, CalendarClock, FileSpreadsheet, Landmark, MessageSquare, PiggyBank, Printer, Receipt, TrendingUp, X } from 'lucide-vue-next'
+import { format } from 'date-fns/format'
 import { computed, ref, watch } from 'vue'
 import AmortizationChart from './AmortizationChart.vue'
 import AmortizationSchedule from './AmortizationSchedule.vue'
@@ -64,7 +65,7 @@ const principalPaid = computed(() => props.result?.schedule.filter(e => e.paid).
 
       <CardContent class="space-y-6">
         <!-- Summary List -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
           <div class="flex items-center justify-between rounded-lg border p-4 bg-card text-card-foreground shadow-sm">
             <span class="text-sm font-medium flex items-center gap-2">
               <Receipt class="h-4 w-4 text-muted-foreground" />
@@ -87,11 +88,31 @@ const principalPaid = computed(() => props.result?.schedule.filter(e => e.paid).
 
           <div class="flex items-center justify-between rounded-lg border p-4 bg-card text-card-foreground shadow-sm">
             <span class="text-sm font-medium flex items-center gap-2">
+              <TrendingUp class="h-4 w-4 text-muted-foreground" />
+              Interest Saved
+            </span>
+            <span class="text-sm font-bold" :title="formatCurrency(result.interestSaved, currency)">
+              {{ formatCurrency(result.interestSaved, currency) }}
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between rounded-lg border p-4 bg-card text-card-foreground shadow-sm">
+            <span class="text-sm font-medium flex items-center gap-2">
               <Landmark class="h-4 w-4 text-muted-foreground" />
               Total Cost
             </span>
             <span class="text-sm font-bold" :title="formatCurrency(result.totalPayment, currency)">
               {{ formatCurrency(result.totalPayment, currency) }}
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between rounded-lg border p-4 bg-card text-card-foreground shadow-sm">
+            <span class="text-sm font-medium flex items-center gap-2">
+              <CalendarClock class="h-4 w-4 text-muted-foreground" />
+              Payoff Date
+            </span>
+            <span class="text-sm font-bold" :title="format(result.payoffDate, 'PP')">
+              {{ format(result.payoffDate, 'PP') }}
             </span>
           </div>
 

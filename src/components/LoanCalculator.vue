@@ -65,6 +65,15 @@ const buildSharePayload = () => {
     payload.d = formValues.value.startDate.toISOString().slice(0, 10)
   }
 
+  if (formValues.value.extraPaymentMonthly > 0) {
+    payload.e = formValues.value.extraPaymentMonthly
+  }
+
+  if (formValues.value.extraPaymentOneTime > 0) {
+    payload.o = formValues.value.extraPaymentOneTime
+    payload.om = formValues.value.extraPaymentOneTimeMonth
+  }
+
   if (currency.value !== 'USD') {
     payload.c = currency.value
   }
@@ -253,6 +262,9 @@ onMounted(() => {
       loanTerm: Number(payload.t ?? 30),
       interestType: payload.i === 'compound' ? 'compound' : 'simple',
       startDate,
+      extraPaymentMonthly: Number(payload.e ?? 0),
+      extraPaymentOneTime: Number(payload.o ?? 0),
+      extraPaymentOneTimeMonth: Number(payload.om ?? 1),
     }
     initialValues.value = restoredValues
     formValues.value = restoredValues
