@@ -25,7 +25,7 @@ const showHelpModal = ref(false)
       <div class="container-custom py-10">
         <div class="flex flex-col md:flex-row items-center justify-between gap-6">
           <div>
-            <span class="fun-pill bg-white/70 text-sky-700 shadow">Made for students</span>
+            <!-- <span class="fun-pill bg-white/70 text-sky-700 shadow">Made for students</span> -->
             <span class="fun-pill bg-white/70 text-amber-600 shadow mt-2 inline-block">In Beta</span>
             <h1 class="text-4xl md:text-5xl font-black text-slate-900 mt-3 drop-shadow-sm">
               LoanEase

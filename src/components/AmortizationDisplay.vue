@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { Calculator, Landmark, PiggyBank, Receipt, MessageSquare, CalendarClock, TrendingUp, X, Printer, FileSpreadsheet } from 'lucide-vue-next'
+import Button from '@/components/ui/button/Button.vue'
 import type { AmortizationResult } from '@/lib/types'
 import { formatCurrency } from '@/lib/utils'
+import { Calculator, CalendarClock, FileSpreadsheet, Landmark, MessageSquare, PiggyBank, Printer, Receipt, TrendingUp, X } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
+import AmortizationChart from './AmortizationChart.vue'
+import AmortizationSchedule from './AmortizationSchedule.vue'
 import Card from './ui/Card.vue'
+import CardContent from './ui/CardContent.vue'
+import CardDescription from './ui/CardDescription.vue'
 import CardHeader from './ui/CardHeader.vue'
 import CardTitle from './ui/CardTitle.vue'
-import CardDescription from './ui/CardDescription.vue'
-import CardContent from './ui/CardContent.vue'
 import Separator from './ui/Separator.vue'
-import Button from '@/components/ui/button/Button.vue'
-import AmortizationSchedule from './AmortizationSchedule.vue'
 
 const props = defineProps<{
   result: AmortizationResult | null
@@ -20,8 +21,10 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'expand'): void
-  (e: 'print'): void
+  (e: 'export-csv'): void
   (e: 'export-excel'): void
+  (e: 'export-pdf'): void
+  (e: 'share-link'): void
 }>()
 
 const reportDate = ref('')
@@ -118,20 +121,34 @@ const principalPaid = computed(() => props.result?.schedule.filter(e => e.paid).
 
         <Separator />
 
+        <AmortizationChart :schedule="result.schedule" />
+
         <AmortizationSchedule :result="result" :currency="currency" :show-expand="true" @expand="isExpanded = true" />
 
         <!-- Action Buttons -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Button @click="emit('print')" class="w-full">
-                Print PDF
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Button @click="emit('export-pdf')" class="w-full">
+                Export PDF
                 <template #icon>
                     <Printer class="h-4 w-4" />
+                </template>
+            </Button>
+            <Button @click="emit('export-csv')" class="w-full" variant="outline">
+                Export CSV
+                <template #icon>
+                    <FileSpreadsheet class="h-4 w-4" />
                 </template>
             </Button>
             <Button @click="emit('export-excel')" class="w-full" variant="outline">
                 Export Excel
                 <template #icon>
                     <FileSpreadsheet class="h-4 w-4" />
+                </template>
+            </Button>
+            <Button @click="emit('share-link')" class="w-full" variant="outline">
+                Copy Share Link
+                <template #icon>
+                    <MessageSquare class="h-4 w-4" />
                 </template>
             </Button>
         </div>

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const LoanSchema = z.object({
   principal: z.coerce.number().positive({ message: 'Principal must be a positive number.' }),
-  interestRate: z.coerce.number().positive({ message: 'Interest rate must be a positive number.' }),
+  interestRate: z.coerce.number().min(0, { message: 'Interest rate must be 0 or greater.' }),
   loanTerm: z.coerce.number().int().positive({ message: 'Loan term must be a positive number of years.' }),
   interestType: z.enum(['compound', 'simple']),
   startDate: z.date(),

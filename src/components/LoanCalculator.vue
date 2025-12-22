@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import type { AmortizationResult } from '@/lib/types'
+import { ref, computed, onMounted } from 'vue'
+import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string'
+import type { AmortizationResult, LoanFormValues } from '@/lib/types'
 import LoanForm from './LoanForm.vue'
 import AmortizationDisplay from './AmortizationDisplay.vue'
 import { generateAmortizationSchedule } from '@/lib/calculator'
@@ -10,8 +11,11 @@ const result = ref<AmortizationResult | null>(null)
 const currency = ref('USD')
 const comments = ref('')
 const error = ref<string | null>(null)
+const formValues = ref<LoanFormValues | null>(null)
+const initialValues = ref<LoanFormValues | null>(null)
 
-const handleCalculation = async (values: any) => {
+const handleCalculation = async (values: LoanFormValues) => {
+  formValues.value = values
   const { data, error: calcError } = await generateAmortizationSchedule(values)
   if (calcError) {
     result.value = null
@@ -20,10 +24,6 @@ const handleCalculation = async (values: any) => {
     result.value = data ?? null
     error.value = null
   }
-}
-
-const handlePrint = () => {
-  window.print()
 }
 
 const handleExportExcel = async () => {
@@ -47,10 +47,231 @@ const handleExportExcel = async () => {
   XLSX.utils.book_append_sheet(wb, ws, 'Schedule')
   XLSX.writeFile(wb, 'Amortization_Schedule.xlsx')
 }
+
+const buildSharePayload = () => {
+  if (!formValues.value) return null
+
+  const payload: Record<string, unknown> = {
+    p: formValues.value.principal,
+    r: formValues.value.interestRate,
+    t: formValues.value.loanTerm,
+  }
+
+  if (formValues.value.interestType !== 'simple') {
+    payload.i = formValues.value.interestType
+  }
+
+  if (formValues.value.startDate) {
+    payload.d = formValues.value.startDate.toISOString().slice(0, 10)
+  }
+
+  if (currency.value !== 'USD') {
+    payload.c = currency.value
+  }
+
+  if (comments.value) {
+    payload.m = comments.value
+  }
+
+  return payload
+}
+
+const encodeSharePayload = (payload: Record<string, unknown>) => {
+  const json = JSON.stringify(payload)
+  return compressToEncodedURIComponent(json)
+}
+
+const decodeSharePayload = (encoded: string) => {
+  const json = decompressFromEncodedURIComponent(encoded)
+  if (!json) {
+    throw new Error('Invalid share payload')
+  }
+  return JSON.parse(json)
+}
+
+const shareUrl = computed(() => {
+  const payload = buildSharePayload()
+  if (!payload) return ''
+  const encoded = encodeSharePayload(payload)
+  const url = new URL(window.location.href)
+  url.searchParams.set('data', encoded)
+  return url.toString()
+})
+
+const toastMessage = ref('')
+const showToast = (message: string) => {
+  toastMessage.value = message
+  if (toastTimer) clearTimeout(toastTimer)
+  toastVisible.value = true
+  toastTimer = setTimeout(() => {
+    toastVisible.value = false
+  }, 2500)
+}
+
+const toastVisible = ref(false)
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+
+const handleCopyShareLink = async () => {
+  if (!shareUrl.value) {
+    showToast('Generate a schedule first to share.')
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(shareUrl.value)
+    showToast('Share link copied!')
+  } catch {
+    const fallbackInput = document.createElement('input')
+    fallbackInput.value = shareUrl.value
+    document.body.appendChild(fallbackInput)
+    fallbackInput.select()
+    document.execCommand('copy')
+    document.body.removeChild(fallbackInput)
+    showToast('Share link copied!')
+  }
+}
+
+const handleExportCsv = () => {
+  if (!result.value) return
+
+  const headers = ['Month', 'Date', 'Payment', 'Principal', 'Interest', 'Balance', 'Status']
+  const rows = result.value.schedule.map(entry => [
+    entry.month,
+    format(entry.paymentDate, 'MMM yyyy'),
+    entry.payment.toFixed(2),
+    entry.principal.toFixed(2),
+    entry.interest.toFixed(2),
+    entry.balance.toFixed(2),
+    entry.paid ? 'Paid' : 'Pending',
+  ])
+
+  const csv = [headers, ...rows].map(row => row.join(',')).join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.setAttribute('download', 'Amortization_Schedule.csv')
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+}
+
+const handleExportPdf = () => {
+  if (!result.value) return
+
+  const summaryRows = [
+    ['Monthly Payment', result.value.monthlyPayment],
+    ['Total Interest', result.value.totalInterest],
+    ['Total Payment', result.value.totalPayment],
+  ]
+
+  const scheduleRows = result.value.schedule.map(entry => `
+      <tr>
+        <td>${entry.month}</td>
+        <td>${format(entry.paymentDate, 'MMM yyyy')}</td>
+        <td>${entry.payment.toFixed(2)}</td>
+        <td>${entry.principal.toFixed(2)}</td>
+        <td>${entry.interest.toFixed(2)}</td>
+        <td>${entry.balance.toFixed(2)}</td>
+        <td>${entry.paid ? 'Paid' : 'Pending'}</td>
+      </tr>
+    `).join('')
+
+  const summaryTable = summaryRows.map(([label, value]) => `
+      <tr>
+        <td>${label}</td>
+        <td>${Number(value).toFixed(2)}</td>
+      </tr>
+    `).join('')
+
+  const html = `
+    <html>
+      <head>
+        <title>LoanEase Amortization Report</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 24px; color: #111827; }
+          h1 { font-size: 20px; margin-bottom: 8px; }
+          h2 { font-size: 16px; margin-top: 24px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+          th, td { border: 1px solid #e5e7eb; padding: 6px 8px; font-size: 12px; text-align: right; }
+          th { background: #f9fafb; text-align: right; }
+          td:first-child, th:first-child { text-align: left; }
+          .meta { font-size: 12px; color: #6b7280; }
+        </style>
+      </head>
+      <body>
+        <h1>LoanEase Amortization Report</h1>
+        <div class="meta">Generated ${new Date().toLocaleString()}</div>
+        <h2>Summary</h2>
+        <table>
+          <thead>
+            <tr><th>Metric</th><th>Value</th></tr>
+          </thead>
+          <tbody>
+            ${summaryTable}
+          </tbody>
+        </table>
+        <h2>Schedule</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Date</th>
+              <th>Payment</th>
+              <th>Principal</th>
+              <th>Interest</th>
+              <th>Balance</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${scheduleRows}
+          </tbody>
+        </table>
+      </body>
+    </html>
+  `
+
+  const printWindow = window.open('', '_blank')
+  if (!printWindow) return
+  printWindow.document.open()
+  printWindow.document.write(html)
+  printWindow.document.close()
+  printWindow.focus()
+  printWindow.print()
+}
+
+onMounted(() => {
+  const url = new URL(window.location.href)
+  const data = url.searchParams.get('data')
+  if (!data) return
+
+  try {
+    const payload = decodeSharePayload(data) as Record<string, any>
+    const startDate = payload.d ? new Date(String(payload.d)) : new Date()
+    const restoredValues: LoanFormValues = {
+      principal: Number(payload.p ?? 100000),
+      interestRate: Number(payload.r ?? 5),
+      loanTerm: Number(payload.t ?? 30),
+      interestType: payload.i === 'compound' ? 'compound' : 'simple',
+      startDate,
+    }
+    initialValues.value = restoredValues
+    formValues.value = restoredValues
+    currency.value = typeof payload.c === 'string' ? payload.c : currency.value
+    comments.value = typeof payload.m === 'string' ? payload.m : comments.value
+  } catch {
+    // Ignore malformed share payloads
+  }
+})
 </script>
 
 <template>
   <div class="flex flex-col gap-8">
+    <div
+      v-if="toastVisible"
+      class="fixed right-6 top-6 z-50 rounded-lg bg-slate-900 px-4 py-2 text-sm text-white shadow-lg"
+    >
+      {{ toastMessage }}
+    </div>
     <!-- Top Section: Loan Form -->
     <div class="no-print w-full">
       <div class="glass-card p-4 md:p-6">
@@ -66,10 +287,10 @@ const handleExportExcel = async () => {
         <LoanForm
           :currency="currency"
           :comments="comments"
+          :initial-values="initialValues"
           @calculate="handleCalculation"
           @update:currency="currency = $event"
           @update:comments="comments = $event"
-          @print="handlePrint"
           @export-excel="handleExportExcel"
         />
       </div>
@@ -96,8 +317,10 @@ const handleExportExcel = async () => {
           :result="result"
           :currency="currency"
           :comments="comments"
-          @print="handlePrint"
+          @export-csv="handleExportCsv"
           @export-excel="handleExportExcel"
+          @export-pdf="handleExportPdf"
+          @share-link="handleCopyShareLink"
         />
       </div>
     </div>

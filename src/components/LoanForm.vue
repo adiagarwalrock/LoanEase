@@ -3,7 +3,7 @@ import { ref, watch, onMounted } from 'vue'
 import { Banknote, CalendarDays, Percent, MessageSquare, Calendar as CalendarIcon } from 'lucide-vue-next'
 import { LoanSchema, type LoanFormValues } from '@/lib/types'
 import { format } from 'date-fns/format'
-import { type DateValue, getLocalTimeZone, today } from '@internationalized/date'
+import { fromDate, type DateValue, getLocalTimeZone, today } from '@internationalized/date'
 import { cn } from '@/lib/utils'
 import Button from '@/components/ui/button/Button.vue'
 import Input from './ui/Input.vue'
@@ -17,6 +17,7 @@ import { Calendar } from '@/components/ui/calendar'
 const props = defineProps<{
   currency: string
   comments: string
+  initialValues?: LoanFormValues | null
 }>()
 
 const emit = defineEmits<{
@@ -55,8 +56,31 @@ const debouncedCalculate = () => {
 
 watch([principal, interestRate, loanTerm, interestType, startDate], debouncedCalculate)
 
+const hasAppliedInitialValues = ref(false)
+
+const applyInitialValues = (values: LoanFormValues) => {
+  principal.value = values.principal
+  interestRate.value = values.interestRate
+  loanTerm.value = values.loanTerm
+  interestType.value = values.interestType
+  startDate.value = values.startDate ? fromDate(values.startDate, getLocalTimeZone()) : today(getLocalTimeZone())
+}
+
+watch(
+  () => props.initialValues,
+  (values) => {
+    if (!values || hasAppliedInitialValues.value) return
+    applyInitialValues(values)
+    hasAppliedInitialValues.value = true
+    calculateSchedule()
+  },
+  { immediate: true }
+)
+
 onMounted(() => {
-  calculateSchedule()
+  if (!hasAppliedInitialValues.value) {
+    calculateSchedule()
+  }
 })
 </script>
 
