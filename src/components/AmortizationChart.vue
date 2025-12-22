@@ -2,6 +2,7 @@
 import type { AmortizationEntry } from '@/lib/types';
 import {
   BarElement,
+  BarController,
   CategoryScale,
   Chart as ChartJS,
   Legend,
@@ -21,6 +22,7 @@ ChartJS.register(
   CategoryScale,
   LinearScale,
   BarElement,
+  BarController,
   LineController,
   LineElement,
   Title,
