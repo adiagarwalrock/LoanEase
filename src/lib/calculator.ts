@@ -1,5 +1,5 @@
 
-import { addMonths } from 'date-fns';
+import { addMonths, getDaysInMonth, setDate, subDays } from 'date-fns';
 import { LoanSchema, type LoanFormValues, type AmortizationResult, type ActionResult } from '@/lib/types';
 
 export async function generateAmortizationSchedule(formData: LoanFormValues): Promise<ActionResult> {
@@ -10,7 +10,18 @@ export async function generateAmortizationSchedule(formData: LoanFormValues): Pr
     return { error: firstError || 'Invalid input. Please check the form fields.' };
   }
 
-  const { principal, interestRate, loanTerm, interestType, startDate } = validatedFields.data;
+  const {
+    principal,
+    interestRate,
+    loanTerm,
+    interestType,
+    startDate,
+    dueDayOfMonth,
+    reminderDaysBefore,
+    extraPaymentMonthly,
+    extraPaymentOneTime,
+    extraPaymentOneTimeMonth,
+  } = validatedFields.data;
 
   const annualRate = interestRate / 100;
   const months = loanTerm * 12;
@@ -21,59 +32,106 @@ export async function generateAmortizationSchedule(formData: LoanFormValues): Pr
   let monthlyPayment: number;
   let totalInterest: number;
   let totalPayment: number;
+  let payoffDate: Date;
+  let interestSaved: number;
+
+  const getPaymentDate = (baseDate: Date, monthIndex: number) => {
+    const target = addMonths(baseDate, monthIndex);
+    const maxDay = getDaysInMonth(target);
+    const dueDay = Math.min(dueDayOfMonth, maxDay);
+    return setDate(target, dueDay);
+  };
 
   try {
     if (interestType === 'compound') {
       const monthlyRate = annualRate / 12;
-      if (monthlyRate === 0) {
-        monthlyPayment = principal / months;
-      } else {
-        monthlyPayment = principal * (monthlyRate * Math.pow(1 + monthlyRate, months)) / (Math.pow(1 + monthlyRate, months) - 1);
-      }
-      
+      const baseMonthlyPayment = monthlyRate === 0
+        ? principal / months
+        : principal * (monthlyRate * Math.pow(1 + monthlyRate, months)) / (Math.pow(1 + monthlyRate, months) - 1);
+
+      monthlyPayment = baseMonthlyPayment;
+      const baseTotalInterest = monthlyRate === 0 ? 0 : baseMonthlyPayment * months - principal;
+
       let balance = principal;
       let totalInterestPaid = 0;
 
-      for (let i = 1; i <= months; i++) {
-        const paymentDate = startDate ? addMonths(startDate, i) : addMonths(today, i);
+      for (let i = 1; i <= months && balance > 0; i++) {
+        const baseDate = startDate ?? today;
+        const paymentDate = getPaymentDate(baseDate, i);
+        const reminderDate = reminderDaysBefore > 0 ? subDays(paymentDate, reminderDaysBefore) : undefined;
         const interestPaid = balance * monthlyRate;
-        const principalPaid = monthlyPayment - interestPaid;
-        balance -= principalPaid;
+        const principalPaidBase = baseMonthlyPayment - interestPaid;
+        const oneTimeExtra = extraPaymentOneTime > 0 && i === extraPaymentOneTimeMonth ? extraPaymentOneTime : 0;
+        const extraPayment = extraPaymentMonthly + oneTimeExtra;
+        let totalPrincipalPaid = principalPaidBase + extraPayment;
+
+        if (totalPrincipalPaid > balance) {
+          totalPrincipalPaid = balance;
+        }
+
+        balance -= totalPrincipalPaid;
         totalInterestPaid += interestPaid;
 
         schedule.push({
           month: i,
-          payment: monthlyPayment,
-          principal: principalPaid,
+          payment: interestPaid + totalPrincipalPaid,
+          principal: totalPrincipalPaid,
           interest: interestPaid,
           balance: balance > 0 ? balance : 0,
           paymentDate: paymentDate,
+          reminderDate,
           paid: paymentDate < today,
         });
       }
-      totalPayment = monthlyPayment * months;
+
+      totalPayment = schedule.reduce((sum, entry) => sum + entry.payment, 0);
       totalInterest = totalInterestPaid;
+      payoffDate = schedule.length ? schedule[schedule.length - 1].paymentDate : (startDate ?? today);
+      interestSaved = Math.max(0, baseTotalInterest - totalInterestPaid);
     } else { // Simple interest
-      totalInterest = principal * annualRate * loanTerm;
-      totalPayment = principal + totalInterest;
-      monthlyPayment = totalPayment / months;
-      const monthlyInterest = totalInterest / months;
-      const monthlyPrincipal = principal / months;
+      const baseTotalInterest = principal * annualRate * loanTerm;
+      const baseTotalPayment = principal + baseTotalInterest;
+      const baseMonthlyPayment = baseTotalPayment / months;
+      const monthlyInterest = baseTotalInterest / months;
+
+      monthlyPayment = baseMonthlyPayment;
 
       let balance = principal;
-      for (let i = 1; i <= months; i++) {
-        const paymentDate = startDate ? addMonths(startDate, i) : addMonths(today, i);
-        balance -= monthlyPrincipal;
+      let totalInterestPaid = 0;
+
+      for (let i = 1; i <= months && balance > 0; i++) {
+        const baseDate = startDate ?? today;
+        const paymentDate = getPaymentDate(baseDate, i);
+        const reminderDate = reminderDaysBefore > 0 ? subDays(paymentDate, reminderDaysBefore) : undefined;
+        const interestPaid = monthlyInterest;
+        const principalPaidBase = baseMonthlyPayment - interestPaid;
+        const oneTimeExtra = extraPaymentOneTime > 0 && i === extraPaymentOneTimeMonth ? extraPaymentOneTime : 0;
+        const extraPayment = extraPaymentMonthly + oneTimeExtra;
+        let totalPrincipalPaid = principalPaidBase + extraPayment;
+
+        if (totalPrincipalPaid > balance) {
+          totalPrincipalPaid = balance;
+        }
+
+        balance -= totalPrincipalPaid;
+        totalInterestPaid += interestPaid;
+
         schedule.push({
           month: i,
-          payment: monthlyPayment,
-          principal: monthlyPrincipal,
-          interest: monthlyInterest,
+          payment: interestPaid + totalPrincipalPaid,
+          principal: totalPrincipalPaid,
+          interest: interestPaid,
           balance: balance > 0 ? balance : 0,
           paymentDate: paymentDate,
+          reminderDate,
           paid: paymentDate < today,
         });
       }
+
+      totalPayment = schedule.reduce((sum, entry) => sum + entry.payment, 0);
+      totalInterest = totalInterestPaid;
+      payoffDate = schedule.length ? schedule[schedule.length - 1].paymentDate : (startDate ?? today);
+      interestSaved = Math.max(0, baseTotalInterest - totalInterestPaid);
     }
 
     if (isNaN(monthlyPayment) || !isFinite(monthlyPayment)) {
@@ -86,6 +144,8 @@ export async function generateAmortizationSchedule(formData: LoanFormValues): Pr
         monthlyPayment,
         totalInterest,
         totalPayment,
+        payoffDate,
+        interestSaved,
       },
     };
   } catch (e) {

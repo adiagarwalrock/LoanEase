@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { Calculator, Landmark, PiggyBank, Receipt, MessageSquare, CalendarClock, TrendingUp, X, Printer, FileSpreadsheet } from 'lucide-vue-next'
+import Button from '@/components/ui/button/Button.vue'
 import type { AmortizationResult } from '@/lib/types'
 import { formatCurrency } from '@/lib/utils'
+import { Calculator, CalendarClock, FileSpreadsheet, Landmark, MessageSquare, PiggyBank, Printer, Receipt, TrendingUp, X } from 'lucide-vue-next'
+import { format } from 'date-fns/format'
+import { computed, ref, watch } from 'vue'
+import AmortizationChart from './AmortizationChart.vue'
+import AmortizationSchedule from './AmortizationSchedule.vue'
+import PaymentCalendar from './PaymentCalendar.vue'
 import Card from './ui/Card.vue'
+import CardContent from './ui/CardContent.vue'
+import CardDescription from './ui/CardDescription.vue'
 import CardHeader from './ui/CardHeader.vue'
 import CardTitle from './ui/CardTitle.vue'
-import CardDescription from './ui/CardDescription.vue'
-import CardContent from './ui/CardContent.vue'
 import Separator from './ui/Separator.vue'
-import Button from '@/components/ui/button/Button.vue'
-import AmortizationSchedule from './AmortizationSchedule.vue'
 
 const props = defineProps<{
   result: AmortizationResult | null
@@ -20,8 +23,10 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'expand'): void
-  (e: 'print'): void
+  (e: 'export-csv'): void
   (e: 'export-excel'): void
+  (e: 'export-pdf'): void
+  (e: 'share-link'): void
 }>()
 
 const reportDate = ref('')
@@ -61,7 +66,7 @@ const principalPaid = computed(() => props.result?.schedule.filter(e => e.paid).
 
       <CardContent class="space-y-6">
         <!-- Summary List -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
           <div class="flex items-center justify-between rounded-lg border p-4 bg-card text-card-foreground shadow-sm">
             <span class="text-sm font-medium flex items-center gap-2">
               <Receipt class="h-4 w-4 text-muted-foreground" />
@@ -84,11 +89,31 @@ const principalPaid = computed(() => props.result?.schedule.filter(e => e.paid).
 
           <div class="flex items-center justify-between rounded-lg border p-4 bg-card text-card-foreground shadow-sm">
             <span class="text-sm font-medium flex items-center gap-2">
+              <TrendingUp class="h-4 w-4 text-muted-foreground" />
+              Interest Saved
+            </span>
+            <span class="text-sm font-bold" :title="formatCurrency(result.interestSaved, currency)">
+              {{ formatCurrency(result.interestSaved, currency) }}
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between rounded-lg border p-4 bg-card text-card-foreground shadow-sm">
+            <span class="text-sm font-medium flex items-center gap-2">
               <Landmark class="h-4 w-4 text-muted-foreground" />
               Total Cost
             </span>
             <span class="text-sm font-bold" :title="formatCurrency(result.totalPayment, currency)">
               {{ formatCurrency(result.totalPayment, currency) }}
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between rounded-lg border p-4 bg-card text-card-foreground shadow-sm">
+            <span class="text-sm font-medium flex items-center gap-2">
+              <CalendarClock class="h-4 w-4 text-muted-foreground" />
+              Payoff Date
+            </span>
+            <span class="text-sm font-bold" :title="format(result.payoffDate, 'PP')">
+              {{ format(result.payoffDate, 'PP') }}
             </span>
           </div>
 
@@ -118,20 +143,36 @@ const principalPaid = computed(() => props.result?.schedule.filter(e => e.paid).
 
         <Separator />
 
+        <AmortizationChart :schedule="result.schedule" />
+
+        <PaymentCalendar :result="result" :currency="currency" />
+
         <AmortizationSchedule :result="result" :currency="currency" :show-expand="true" @expand="isExpanded = true" />
 
         <!-- Action Buttons -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Button @click="emit('print')" class="w-full">
-                Print PDF
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Button @click="emit('export-pdf')" class="w-full">
+                Export PDF
                 <template #icon>
                     <Printer class="h-4 w-4" />
+                </template>
+            </Button>
+            <Button @click="emit('export-csv')" class="w-full" variant="outline">
+                Export CSV
+                <template #icon>
+                    <FileSpreadsheet class="h-4 w-4" />
                 </template>
             </Button>
             <Button @click="emit('export-excel')" class="w-full" variant="outline">
                 Export Excel
                 <template #icon>
                     <FileSpreadsheet class="h-4 w-4" />
+                </template>
+            </Button>
+            <Button @click="emit('share-link')" class="w-full" variant="outline">
+                Copy Share Link
+                <template #icon>
+                    <MessageSquare class="h-4 w-4" />
                 </template>
             </Button>
         </div>
