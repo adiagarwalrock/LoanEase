@@ -22,48 +22,58 @@ const props = defineProps<{
   schedule: AmortizationEntry[];
 }>();
 
-const chartData = computed(() => {
-  // Limit data points for performance if schedule is very long, or show all
-  // For a 30 year loan, 360 points might be crowded, but chart.js handles it okay usually.
-  const data = props.schedule;
+const series = computed(() => {
+  const labels: string[] = []
+  const principal: number[] = []
+  const interest: number[] = []
+  const balance: number[] = []
 
-  return {
-    labels: data.map(d => d.paymentDate.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })),
-    datasets: [
-      {
-        type: 'line',
-        label: 'Remaining Balance',
-        borderColor: '#ef4444', // red-500
-        backgroundColor: '#ef4444',
-        borderWidth: 2,
-        pointRadius: 0, // Hide points for cleaner line on long terms
-        fill: false,
-        data: data.map(d => d.balance),
-        yAxisID: 'y1',
-        order: 1,
-        tension: 0.4
-      },
-      {
-        type: 'bar',
-        label: 'Principal',
-        backgroundColor: '#6366f1', // indigo-500
-        data: data.map(d => d.principal),
-        yAxisID: 'y',
-        order: 2,
-        stack: 'stack1'
-      },
-      {
-        type: 'bar',
-        label: 'Interest',
-        backgroundColor: '#a855f7', // purple-500
-        data: data.map(d => d.interest),
-        yAxisID: 'y',
-        order: 2,
-        stack: 'stack1'
-      },
-    ] as any,
-  } as ChartData<'bar'>;
-});
+  for (const entry of props.schedule) {
+    labels.push(entry.paymentDate.toLocaleDateString(undefined, { month: 'short', year: 'numeric' }))
+    principal.push(entry.principal)
+    interest.push(entry.interest)
+    balance.push(entry.balance)
+  }
+
+  return { labels, principal, interest, balance }
+})
+
+const chartData = computed(() => ({
+  labels: series.value.labels,
+  datasets: [
+    {
+      type: 'line',
+      label: 'Remaining Balance',
+      borderColor: '#ef4444', // red-500
+      backgroundColor: '#ef4444',
+      borderWidth: 2,
+      pointRadius: 0,
+      fill: false,
+      data: series.value.balance,
+      yAxisID: 'y1',
+      order: 1,
+      tension: 0.4
+    },
+    {
+      type: 'bar',
+      label: 'Principal',
+      backgroundColor: '#6366f1', // indigo-500
+      data: series.value.principal,
+      yAxisID: 'y',
+      order: 2,
+      stack: 'stack1'
+    },
+    {
+      type: 'bar',
+      label: 'Interest',
+      backgroundColor: '#a855f7', // purple-500
+      data: series.value.interest,
+      yAxisID: 'y',
+      order: 2,
+      stack: 'stack1'
+    },
+  ] as any,
+}) as ChartData<'bar'>)
 
 const chartOptions: ChartOptions<'bar'> = {
   responsive: true,

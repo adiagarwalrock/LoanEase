@@ -1,5 +1,5 @@
 
-import { addMonths } from 'date-fns';
+import { addMonths, getDaysInMonth, setDate, subDays } from 'date-fns';
 import { LoanSchema, type LoanFormValues, type AmortizationResult, type ActionResult } from '@/lib/types';
 
 export async function generateAmortizationSchedule(formData: LoanFormValues): Promise<ActionResult> {
@@ -16,6 +16,8 @@ export async function generateAmortizationSchedule(formData: LoanFormValues): Pr
     loanTerm,
     interestType,
     startDate,
+    dueDayOfMonth,
+    reminderDaysBefore,
     extraPaymentMonthly,
     extraPaymentOneTime,
     extraPaymentOneTimeMonth,
@@ -33,6 +35,13 @@ export async function generateAmortizationSchedule(formData: LoanFormValues): Pr
   let payoffDate: Date;
   let interestSaved: number;
 
+  const getPaymentDate = (baseDate: Date, monthIndex: number) => {
+    const target = addMonths(baseDate, monthIndex);
+    const maxDay = getDaysInMonth(target);
+    const dueDay = Math.min(dueDayOfMonth, maxDay);
+    return setDate(target, dueDay);
+  };
+
   try {
     if (interestType === 'compound') {
       const monthlyRate = annualRate / 12;
@@ -47,7 +56,9 @@ export async function generateAmortizationSchedule(formData: LoanFormValues): Pr
       let totalInterestPaid = 0;
 
       for (let i = 1; i <= months && balance > 0; i++) {
-        const paymentDate = startDate ? addMonths(startDate, i) : addMonths(today, i);
+        const baseDate = startDate ?? today;
+        const paymentDate = getPaymentDate(baseDate, i);
+        const reminderDate = reminderDaysBefore > 0 ? subDays(paymentDate, reminderDaysBefore) : undefined;
         const interestPaid = balance * monthlyRate;
         const principalPaidBase = baseMonthlyPayment - interestPaid;
         const oneTimeExtra = extraPaymentOneTime > 0 && i === extraPaymentOneTimeMonth ? extraPaymentOneTime : 0;
@@ -68,6 +79,7 @@ export async function generateAmortizationSchedule(formData: LoanFormValues): Pr
           interest: interestPaid,
           balance: balance > 0 ? balance : 0,
           paymentDate: paymentDate,
+          reminderDate,
           paid: paymentDate < today,
         });
       }
@@ -88,7 +100,9 @@ export async function generateAmortizationSchedule(formData: LoanFormValues): Pr
       let totalInterestPaid = 0;
 
       for (let i = 1; i <= months && balance > 0; i++) {
-        const paymentDate = startDate ? addMonths(startDate, i) : addMonths(today, i);
+        const baseDate = startDate ?? today;
+        const paymentDate = getPaymentDate(baseDate, i);
+        const reminderDate = reminderDaysBefore > 0 ? subDays(paymentDate, reminderDaysBefore) : undefined;
         const interestPaid = monthlyInterest;
         const principalPaidBase = baseMonthlyPayment - interestPaid;
         const oneTimeExtra = extraPaymentOneTime > 0 && i === extraPaymentOneTimeMonth ? extraPaymentOneTime : 0;
@@ -109,6 +123,7 @@ export async function generateAmortizationSchedule(formData: LoanFormValues): Pr
           interest: interestPaid,
           balance: balance > 0 ? balance : 0,
           paymentDate: paymentDate,
+          reminderDate,
           paid: paymentDate < today,
         });
       }

@@ -31,6 +31,8 @@ const interestRate = ref(5)
 const loanTerm = ref(30)
 const interestType = ref<'compound' | 'simple'>('simple')
 const startDate = ref<any>(today(getLocalTimeZone()))
+const dueDayOfMonth = ref(1)
+const reminderDaysBefore = ref(0)
 const extraPaymentMonthly = ref(0)
 const extraPaymentOneTime = ref(0)
 const extraPaymentOneTimeMonth = ref(1)
@@ -44,6 +46,8 @@ const calculateSchedule = () => {
     loanTerm: loanTerm.value,
     interestType: interestType.value,
     startDate: startDate.value ? startDate.value.toDate(getLocalTimeZone()) : new Date(),
+    dueDayOfMonth: dueDayOfMonth.value,
+    reminderDaysBefore: reminderDaysBefore.value,
     extraPaymentMonthly: extraPaymentMonthly.value,
     extraPaymentOneTime: extraPaymentOneTime.value,
     extraPaymentOneTimeMonth: extraPaymentOneTimeMonth.value,
@@ -61,7 +65,18 @@ const debouncedCalculate = () => {
 }
 
 watch(
-  [principal, interestRate, loanTerm, interestType, startDate, extraPaymentMonthly, extraPaymentOneTime, extraPaymentOneTimeMonth],
+  [
+    principal,
+    interestRate,
+    loanTerm,
+    interestType,
+    startDate,
+    dueDayOfMonth,
+    reminderDaysBefore,
+    extraPaymentMonthly,
+    extraPaymentOneTime,
+    extraPaymentOneTimeMonth
+  ],
   debouncedCalculate
 )
 
@@ -73,6 +88,8 @@ const applyInitialValues = (values: LoanFormValues) => {
   loanTerm.value = values.loanTerm
   interestType.value = values.interestType
   startDate.value = values.startDate ? fromDate(values.startDate, getLocalTimeZone()) : today(getLocalTimeZone())
+  dueDayOfMonth.value = values.dueDayOfMonth ?? 1
+  reminderDaysBefore.value = values.reminderDaysBefore ?? 0
   extraPaymentMonthly.value = values.extraPaymentMonthly ?? 0
   extraPaymentOneTime.value = values.extraPaymentOneTime ?? 0
   extraPaymentOneTimeMonth.value = values.extraPaymentOneTimeMonth ?? 1
@@ -194,8 +211,31 @@ onMounted(() => {
         </Select>
       </div>
 
-       <!-- Empty div to fill space -->
-      <div class="lg:col-span-2"></div>
+      <!-- Due day -->
+      <div class="space-y-2">
+        <Label>Payment Due Day (1–28)</Label>
+        <Input
+          v-model.number="dueDayOfMonth"
+          type="number"
+          min="1"
+          max="28"
+          step="1"
+          placeholder="e.g., 1"
+        />
+      </div>
+
+      <!-- Reminder -->
+      <div class="space-y-2">
+        <Label>Reminder Days Before</Label>
+        <Input
+          v-model.number="reminderDaysBefore"
+          type="number"
+          min="0"
+          max="30"
+          step="1"
+          placeholder="e.g., 7"
+        />
+      </div>
     </div>
 
     <Separator />

@@ -14,6 +14,16 @@ const error = ref<string | null>(null)
 const formValues = ref<LoanFormValues | null>(null)
 const initialValues = ref<LoanFormValues | null>(null)
 
+const buildScheduleRows = (data: AmortizationResult) => data.schedule.map(entry => ({
+  Month: entry.month,
+  Date: format(entry.paymentDate, 'MMM yyyy'),
+  Payment: entry.payment,
+  Principal: entry.principal,
+  Interest: entry.interest,
+  Balance: entry.balance,
+  Status: entry.paid ? 'Paid' : 'Pending',
+}))
+
 const handleCalculation = async (values: LoanFormValues) => {
   formValues.value = values
   const { data, error: calcError } = await generateAmortizationSchedule(values)
@@ -32,15 +42,7 @@ const handleExportExcel = async () => {
   // Dynamically import xlsx only when needed
   const XLSX = await import('xlsx')
 
-  const data = result.value.schedule.map(entry => ({
-    Month: entry.month,
-    Date: format(entry.paymentDate, 'MMM yyyy'),
-    Payment: entry.payment,
-    Principal: entry.principal,
-    Interest: entry.interest,
-    Balance: entry.balance,
-    Status: entry.paid ? 'Paid' : 'Pending'
-  }))
+  const data = buildScheduleRows(result.value)
 
   const ws = XLSX.utils.json_to_sheet(data)
   const wb = XLSX.utils.book_new()
@@ -63,6 +65,14 @@ const buildSharePayload = () => {
 
   if (formValues.value.startDate) {
     payload.d = formValues.value.startDate.toISOString().slice(0, 10)
+  }
+
+  if (formValues.value.dueDayOfMonth !== 1) {
+    payload.u = formValues.value.dueDayOfMonth
+  }
+
+  if (formValues.value.reminderDaysBefore !== 0) {
+    payload.rb = formValues.value.reminderDaysBefore
   }
 
   if (formValues.value.extraPaymentMonthly > 0) {
@@ -120,37 +130,42 @@ const showToast = (message: string) => {
 const toastVisible = ref(false)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
+const copyTextToClipboard = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const fallbackInput = document.createElement('input')
+    fallbackInput.value = text
+    document.body.appendChild(fallbackInput)
+    fallbackInput.select()
+    document.execCommand('copy')
+    document.body.removeChild(fallbackInput)
+    return true
+  }
+}
+
 const handleCopyShareLink = async () => {
   if (!shareUrl.value) {
     showToast('Generate a schedule first to share.')
     return
   }
-  try {
-    await navigator.clipboard.writeText(shareUrl.value)
-    showToast('Share link copied!')
-  } catch {
-    const fallbackInput = document.createElement('input')
-    fallbackInput.value = shareUrl.value
-    document.body.appendChild(fallbackInput)
-    fallbackInput.select()
-    document.execCommand('copy')
-    document.body.removeChild(fallbackInput)
-    showToast('Share link copied!')
-  }
+  await copyTextToClipboard(shareUrl.value)
+  showToast('Share link copied!')
 }
 
 const handleExportCsv = () => {
   if (!result.value) return
 
   const headers = ['Month', 'Date', 'Payment', 'Principal', 'Interest', 'Balance', 'Status']
-  const rows = result.value.schedule.map(entry => [
-    entry.month,
-    format(entry.paymentDate, 'MMM yyyy'),
-    entry.payment.toFixed(2),
-    entry.principal.toFixed(2),
-    entry.interest.toFixed(2),
-    entry.balance.toFixed(2),
-    entry.paid ? 'Paid' : 'Pending',
+  const rows = buildScheduleRows(result.value).map(entry => [
+    entry.Month,
+    entry.Date,
+    entry.Payment.toFixed(2),
+    entry.Principal.toFixed(2),
+    entry.Interest.toFixed(2),
+    entry.Balance.toFixed(2),
+    entry.Status,
   ])
 
   const csv = [headers, ...rows].map(row => row.join(',')).join('\n')
@@ -172,15 +187,15 @@ const handleExportPdf = () => {
     ['Total Payment', result.value.totalPayment],
   ]
 
-  const scheduleRows = result.value.schedule.map(entry => `
+  const scheduleRows = buildScheduleRows(result.value).map(entry => `
       <tr>
-        <td>${entry.month}</td>
-        <td>${format(entry.paymentDate, 'MMM yyyy')}</td>
-        <td>${entry.payment.toFixed(2)}</td>
-        <td>${entry.principal.toFixed(2)}</td>
-        <td>${entry.interest.toFixed(2)}</td>
-        <td>${entry.balance.toFixed(2)}</td>
-        <td>${entry.paid ? 'Paid' : 'Pending'}</td>
+        <td>${entry.Month}</td>
+        <td>${entry.Date}</td>
+        <td>${entry.Payment.toFixed(2)}</td>
+        <td>${entry.Principal.toFixed(2)}</td>
+        <td>${entry.Interest.toFixed(2)}</td>
+        <td>${entry.Balance.toFixed(2)}</td>
+        <td>${entry.Status}</td>
       </tr>
     `).join('')
 
@@ -262,6 +277,8 @@ onMounted(() => {
       loanTerm: Number(payload.t ?? 30),
       interestType: payload.i === 'compound' ? 'compound' : 'simple',
       startDate,
+      dueDayOfMonth: Number(payload.u ?? 1),
+      reminderDaysBefore: Number(payload.rb ?? 0),
       extraPaymentMonthly: Number(payload.e ?? 0),
       extraPaymentOneTime: Number(payload.o ?? 0),
       extraPaymentOneTimeMonth: Number(payload.om ?? 1),

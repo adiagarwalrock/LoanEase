@@ -7,6 +7,7 @@ import { format } from 'date-fns/format'
 import { computed, ref, watch } from 'vue'
 import AmortizationChart from './AmortizationChart.vue'
 import AmortizationSchedule from './AmortizationSchedule.vue'
+import PaymentCalendar from './PaymentCalendar.vue'
 import Card from './ui/Card.vue'
 import CardContent from './ui/CardContent.vue'
 import CardDescription from './ui/CardDescription.vue'
@@ -143,6 +144,8 @@ const principalPaid = computed(() => props.result?.schedule.filter(e => e.paid).
         <Separator />
 
         <AmortizationChart :schedule="result.schedule" />
+
+        <PaymentCalendar :result="result" :currency="currency" />
 
         <AmortizationSchedule :result="result" :currency="currency" :show-expand="true" @expand="isExpanded = true" />
 
